@@ -1,0 +1,564 @@
+openapi: 3.0.3
+info:
+  title: Ride Service API
+  description: Uber-like ride service - Auth, Users, Drivers, Rides, Vehicle Types. All endpoints are prefixed by the gateway (e.g. http://localhost:3000/auth/...).
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000
+    description: Local API Gateway
+
+tags:
+  - name: Auth
+    description: Register, login, refresh token
+  - name: Users
+    description: User profile and admin
+  - name: Drivers
+    description: Driver profile, availability, location
+  - name: Rides
+    description: Request ride, accept, start, complete
+  - name: Vehicle Types
+    description: Fare configuration per vehicle type
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, name, role]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                name: { type: string }
+                role: { type: string, enum: [rider, driver] }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken: { type: string }
+                  refreshToken: { type: string }
+                  expiresIn: { type: string }
+        '400': { description: Bad request }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken: { type: string }
+                  refreshToken: { type: string }
+                  expiresIn: { type: string }
+        '401': { description: Unauthorized }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Refresh access token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken: { type: string }
+                refresh_token: { type: string }
+      responses:
+        '200':
+          description: New tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken: { type: string }
+                  refreshToken: { type: string }
+                  expiresIn: { type: string }
+        '401': { description: Unauthorized }
+
+  /users/admin:
+    get:
+      tags: [Users]
+      summary: List users (admin only)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: role
+          schema: { type: string, enum: [rider, driver, admin] }
+        - in: query
+          name: page
+          schema: { type: integer }
+        - in: query
+          name: limit
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Paginated users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/User' } }
+                  pagination: { type: object }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+
+  /users/{id}:
+    get:
+      tags: [Users]
+      summary: Get user by ID
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: User
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '404': { description: Not found }
+    patch:
+      tags: [Users]
+      summary: Update user (name; admin can update role/email)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                role: { type: string }
+                email: { type: string }
+      responses:
+        '200':
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '404': { description: Not found }
+
+  /drivers:
+    post:
+      tags: [Drivers]
+      summary: Create driver profile (driver role only)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vehicleTypeId]
+              properties:
+                vehicleTypeId: { type: string }
+                vehicleName: { type: string }
+                licensePlate: { type: string }
+                lat: { type: number }
+                lng: { type: number }
+      responses:
+        '201':
+          description: Created driver
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+        '400': { description: Bad request }
+        '409': { description: Conflict }
+
+  /drivers/me:
+    get:
+      tags: [Drivers]
+      summary: Get current driver profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Driver
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+        '404': { description: Not found }
+    patch:
+      tags: [Drivers]
+      summary: Update current driver profile
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                vehicleTypeId: { type: string }
+                vehicleName: { type: string }
+                licensePlate: { type: string }
+                isAvailable: { type: boolean }
+                lat: { type: number }
+                lng: { type: number }
+      responses:
+        '200':
+          description: Updated driver
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+
+  /drivers/available:
+    get:
+      tags: [Drivers]
+      summary: List available drivers (optional vehicleTypeId filter)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: vehicleTypeId
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer }
+      responses:
+        '200':
+          description: List of available drivers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/DriverSummary' } }
+
+  /drivers/{id}:
+    get:
+      tags: [Drivers]
+      summary: Get driver by ID
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Driver
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+        '404': { description: Not found }
+
+  /drivers/{id}/location:
+    patch:
+      tags: [Drivers]
+      summary: Update driver location
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lat, lng]
+              properties:
+                lat: { type: number }
+                lng: { type: number }
+      responses:
+        '200':
+          description: Updated driver
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+
+  /rides:
+    post:
+      tags: [Rides]
+      summary: Request a ride (rider only)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pickupLat, pickupLng, dropoffLat, dropoffLng, vehicleTypeId]
+              properties:
+                pickupLat: { type: number }
+                pickupLng: { type: number }
+                dropoffLat: { type: number }
+                dropoffLng: { type: number }
+                vehicleTypeId: { type: string }
+      responses:
+        '201':
+          description: Ride created and driver matched
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ride' }
+        '400': { description: Bad request }
+        '409': { description: No available drivers }
+    get:
+      tags: [Rides]
+      summary: List my rides
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [requested, matched, accepted, in_progress, completed, cancelled] }
+      responses:
+        '200':
+          description: List of rides
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Ride' } }
+
+  /rides/{id}:
+    get:
+      tags: [Rides]
+      summary: Get ride by ID
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Ride
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ride' }
+        '403': { description: Forbidden }
+        '404': { description: Not found }
+
+  /rides/{id}/accept:
+    patch:
+      tags: [Rides]
+      summary: Driver accepts ride
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Ride accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ride' }
+        '403': { description: Forbidden }
+        '404': { description: Not found }
+        '409': { description: Invalid state }
+
+  /rides/{id}/start:
+    patch:
+      tags: [Rides]
+      summary: Driver starts ride
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Ride started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ride' }
+        '403': { description: Forbidden }
+        '409': { description: Invalid state }
+
+  /rides/{id}/complete:
+    patch:
+      tags: [Rides]
+      summary: Driver completes ride (fare + payment recorded in transaction)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Ride completed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ride' }
+        '403': { description: Forbidden }
+        '409': { description: Invalid state }
+
+  /vehicle-types:
+    get:
+      tags: [Vehicle Types]
+      summary: List vehicle types (public)
+      responses:
+        '200':
+          description: List of vehicle types with fare config
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/VehicleType' } }
+    post:
+      tags: [Vehicle Types]
+      summary: Create vehicle type (admin only)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, baseFare, perKm, perMinute]
+              properties:
+                name: { type: string }
+                baseFare: { type: number }
+                perKm: { type: number }
+                perMinute: { type: number }
+      responses:
+        '201':
+          description: Created vehicle type
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VehicleType' }
+        '400': { description: Bad request }
+
+  /vehicle-types/{id}:
+    get:
+      tags: [Vehicle Types]
+      summary: Get vehicle type by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Vehicle type
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VehicleType' }
+        '404': { description: Not found }
+    patch:
+      tags: [Vehicle Types]
+      summary: Update vehicle type (admin only)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                baseFare: { type: number }
+                perKm: { type: number }
+                perMinute: { type: number }
+      responses:
+        '200':
+          description: Updated vehicle type
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VehicleType' }
+        '404': { description: Not found }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: string }
+        role: { type: string, enum: [rider, driver, admin] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Driver:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        vehicleTypeId: { type: string }
+        vehicleName: { type: string }
+        licensePlate: { type: string }
+        location: { type: object, properties: { lat: { type: number }, lng: { type: number } } }
+        isAvailable: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    DriverSummary:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        vehicleTypeId: { type: string }
+        location: { type: object, properties: { lat: { type: number }, lng: { type: number } } }
+    Ride:
+      type: object
+      properties:
+        id: { type: string }
+        riderId: { type: string }
+        driverId: { type: string }
+        vehicleTypeId: { type: string }
+        pickup: { type: object, properties: { lat: { type: number }, lng: { type: number } } }
+        dropoff: { type: object, properties: { lat: { type: number }, lng: { type: number } } }
+        status: { type: string, enum: [requested, matched, accepted, in_progress, completed, cancelled] }
+        distanceMeters: { type: number }
+        durationSeconds: { type: number }
+        fareAmount: { type: number }
+        paymentStatus: { type: string, enum: [pending, completed, failed] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    VehicleType:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        baseFare: { type: number }
+        perKm: { type: number }
+        perMinute: { type: number }

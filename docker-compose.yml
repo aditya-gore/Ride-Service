@@ -1,0 +1,98 @@
+# Ride Service – local infrastructure
+# MongoDB (required). LocalStack (optional, for SQS).
+# Usage: docker compose up -d
+# Then set MONGODB_URI=mongodb://localhost:27017 and optionally SQS URL after running init-localstack-sqs.
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: ride-service-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Optional: Mailpit – local SMTP inbox for email testing (Web UI http://localhost:8025)
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ride-service-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    profiles:
+      - mail
+
+  # Optional: Monitoring stack – Prometheus, Grafana, Jaeger. Start with: docker compose --profile monitoring up -d
+  prometheus:
+    image: prom/prometheus:v2.47.2
+    container_name: ride-service-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    profiles:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana:10.2.2
+    container_name: ride-service-grafana
+    ports:
+      - "3100:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    profiles:
+      - monitoring
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.52
+    container_name: ride-service-jaeger
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+      - "4318:4318"
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    profiles:
+      - monitoring
+
+  # Optional: LocalStack for SQS (notifications). Start with: docker compose --profile sqs up -d
+  localstack:
+    image: localstack/localstack:3
+    container_name: ride-service-localstack
+    ports:
+      - "4566:4566"
+      - "4510-4559:4510-4559"
+    environment:
+      SERVICES: sqs
+      DEBUG: "0"
+      PERSISTENCE: "1"
+      DOCKER_LAMBDA_STAY_OPEN: "0"
+    volumes:
+      - localstack_data:/var/lib/localstack
+      - "/var/run/docker.sock:/var/run/docker.sock"
+    healthcheck:
+      test: ["CMD", "curl", "-s", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    profiles:
+      - sqs
+
+volumes:
+  mongodb_data:
+  localstack_data:
+  grafana_data:
