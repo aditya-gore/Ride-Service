@@ -1,4 +1,4 @@
-# Ride Service (Uber-like Backend)
+# Ride Service (Backend)
 
 Backend-only ride-hailing API built with **Node.js**, **Express**, **JavaScript**, **MongoDB**, **microservices**, and **AWS SQS**. Uses **OSRM** for distance/duration and **Strategy** pattern for driver matching and fare calculation.
 
@@ -193,9 +193,9 @@ Full rationale and trade-offs: **docs/DESIGN_DECISIONS.md**.
 | `npm run docker:up`           | Start MongoDB (and optionally `--profile sqs` or `--profile monitoring`)    |
 | `npm run docker:down`         | Stop Docker Compose services                                                |
 | `npm run localstack:init-sqs` | Create SQS queue in LocalStack and print URL                                |
-| `npm test`                    | Run all unit and API tests (Jest)                                          |
-| `npm run test:watch`          | Run tests in watch mode                                                    |
-| `npm run test:coverage`       | Run tests with coverage report; enforces thresholds                        |
+| `npm test`                    | Run all unit and API tests (Jest)                                           |
+| `npm run test:watch`          | Run tests in watch mode                                                     |
+| `npm run test:coverage`       | Run tests with coverage report; enforces thresholds                         |
 
 ## Testing
 

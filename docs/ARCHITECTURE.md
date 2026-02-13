@@ -2,7 +2,7 @@
 
 ## Overview
 
-Backend-only, Uber-like ride service built with **Node.js**, **Express**, **JavaScript**, and **MongoDB**. It uses a **microservices** layout, **AWS SQS** for notifications, **OSRM** (public) for distance/duration, and **Strategy** pattern for driver matching and fare calculation.
+Backend-only, ride service built with **Node.js**, **Express**, **JavaScript**, and **MongoDB**. It uses a **microservices** layout, **AWS SQS** for notifications, **OSRM** (public) for distance/duration, and **Strategy** pattern for driver matching and fare calculation.
 
 ## High-Level Architecture
 
@@ -37,14 +37,14 @@ Backend-only, Uber-like ride service built with **Node.js**, **Express**, **Java
 
 ## Services
 
-| Service          | Port | Responsibility |
-|------------------|------|----------------|
-| API Gateway      | 3000 | Routing, aggregated OpenAPI doc |
-| Auth             | 3001 | Register, login, refresh token, JWT issuance |
-| Users            | 3002 | User profile, role (rider / driver / admin) |
-| Drivers          | 3003 | Driver profile, vehicle, availability, location |
-| Rides            | 3004 | Ride lifecycle, matching, fare, OSRM, payment record |
-| Notifications    | 3005 | Consume SQS; send email (Strategy: SMTP/SES); internal call to Users for recipient email |
+| Service       | Port | Responsibility                                                                           |
+| ------------- | ---- | ---------------------------------------------------------------------------------------- |
+| API Gateway   | 3000 | Routing, aggregated OpenAPI doc                                                          |
+| Auth          | 3001 | Register, login, refresh token, JWT issuance                                             |
+| Users         | 3002 | User profile, role (rider / driver / admin)                                              |
+| Drivers       | 3003 | Driver profile, vehicle, availability, location                                          |
+| Rides         | 3004 | Ride lifecycle, matching, fare, OSRM, payment record                                     |
+| Notifications | 3005 | Consume SQS; send email (Strategy: SMTP/SES); internal call to Users for recipient email |
 
 ## Data Model (per-service DBs)
 
